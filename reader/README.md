@@ -16,7 +16,7 @@ set -a
 source ../.env
 set +a
 
-go run cmd/reader.go`
+go run cmd/reader.go
 ```
 
 ## Test:
