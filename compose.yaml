@@ -36,8 +36,11 @@ services:
       - OUTPUT_FILE_PATH=/data/output.txt
       - REDIS_ADDR=redis:6379
       - REDIS_QUEUE_NAME=messages
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
     volumes:
       - ./data:/data:z
     depends_on:
       redis:
         condition: service_healthy
+      jaeger:
+        condition: service_started
