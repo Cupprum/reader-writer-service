@@ -3,16 +3,23 @@ package reader
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 )
 
-// RedisClient interface allows us to mock Redis in tests
 type RedisClient interface {
 	LPush(ctx context.Context, key string, values ...interface{}) *redis.IntCmd
+}
+
+type Message struct {
+	Payload  string            `json:"payload"`
+	Metadata map[string]string `json:"metadata"`
 }
 
 type Reader struct {
@@ -37,14 +44,37 @@ func (p *Reader) LoadFile(ctx context.Context, filePath string) (*os.File, error
 }
 
 func (p *Reader) Enqueue(ctx context.Context, r io.Reader) error {
+	tracer := otel.Tracer("reader-service")
 	scanner := bufio.NewScanner(r)
+
 	for scanner.Scan() {
+		childCtx, span := tracer.Start(ctx, "enqueue-line")
+
 		line := scanner.Text()
 
-		err := p.redisClient.LPush(ctx, p.queueName, line).Err()
+		md := make(map[string]string)
+		otel.GetTextMapPropagator().Inject(childCtx, propagation.MapCarrier(md))
+
+		msg := Message{
+			Payload:  line,
+			Metadata: md,
+		}
+		encodedMsg, err := json.Marshal(msg)
 		if err != nil {
+			span.RecordError(err)
+			span.End()
+			return fmt.Errorf("failed to marshal message: %w", err)
+		}
+
+		// Push the message to Redis
+		err = p.redisClient.LPush(childCtx, p.queueName, string(encodedMsg)).Err()
+		if err != nil {
+			span.RecordError(err)
+			span.End()
 			return fmt.Errorf("failed to push to redis: %w", err)
 		}
+
+		span.End()
 	}
 
 	return scanner.Err()

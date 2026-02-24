@@ -9,17 +9,26 @@ services:
       timeout: 3s
       retries: 3
 
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686" # Jaeger UI
+      - "4317:4317"   # OTLP receiver
+
   reader:
     build: ./reader
     environment:
       - SOURCE_FILE_PATH=/data/input.txt
       - REDIS_ADDR=redis:6379
       - REDIS_QUEUE_NAME=messages
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
     volumes:
       - ./data:/data:z
     depends_on:
       redis:
         condition: service_healthy
+      jaeger:
+        condition: service_started
   
   writer:
     build: ./writer

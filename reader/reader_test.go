@@ -19,9 +19,9 @@ func TestEnqueue(t *testing.T) {
 	reader := strings.NewReader(input)
 
 	// Expect 3 LPUSH calls
-	mock.ExpectLPush(queueName, "line1").SetVal(1)
-	mock.ExpectLPush(queueName, "line2").SetVal(2)
-	mock.ExpectLPush(queueName, "line3").SetVal(3)
+	mock.ExpectLPush(queueName, `{"payload":"line1","metadata":{}}`).SetVal(1)
+	mock.ExpectLPush(queueName, `{"payload":"line2","metadata":{}}`).SetVal(2)
+	mock.ExpectLPush(queueName, `{"payload":"line3","metadata":{}}`).SetVal(3)
 
 	err := r.Enqueue(ctx, reader)
 
