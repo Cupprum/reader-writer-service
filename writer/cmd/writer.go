@@ -10,60 +10,85 @@ import (
 	"writer"
 
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/sdk/resource"
+	"go.opentelemetry.io/otel/sdk/trace"
+	semconv "go.opentelemetry.io/otel/semconv/v1.24.0"
 )
 
+func initTracer(ctx context.Context) (func(context.Context) error, error) {
+	exporter, err := otlptracegrpc.New(ctx, otlptracegrpc.WithInsecure())
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := resource.New(ctx,
+		resource.WithAttributes(
+			semconv.ServiceName("writer-service"),
+		),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	tp := trace.NewTracerProvider(
+		trace.WithBatcher(exporter),
+		trace.WithResource(res),
+	)
+	otel.SetTracerProvider(tp)
+
+	// This is critical: it tells OTEL how to read/write trace headers in maps
+	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
+		propagation.TraceContext{},
+		propagation.Baggage{},
+	))
+
+	return tp.Shutdown, nil
+}
+
 func main() {
-	log.Println("Getting env vars...")
+	ctx := context.Background()
+	shutdown, err := initTracer(ctx)
+	if err != nil {
+		log.Fatalf("Failed to init tracer: %v", err)
+	}
+	defer func() {
+		sdCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		shutdown(sdCtx)
+	}()
+
 	redisAddr := os.Getenv("REDIS_ADDR")
-	if redisAddr == "" {
-		log.Fatal("REDIS_ADDR environment variable is required")
-	}
 	redisQueue := os.Getenv("REDIS_QUEUE_NAME")
-	if redisQueue == "" {
-		log.Fatal("REDIS_QUEUE_NAME environment variable is required")
-	}
-
 	fp := os.Getenv("OUTPUT_FILE_PATH")
-	if fp == "" {
-		log.Fatal("OUTPUT_FILE_PATH environment variable is required")
-	}
 
-	log.Println("Creating Redis client...")
-	rdb := redis.NewClient(&redis.Options{
-		Addr: redisAddr,
-	})
-
-	log.Println("Testing connectivity to Redis...")
-	if err := rdb.Ping(context.Background()).Err(); err != nil {
-		log.Fatalf("Redis unreachable: %v", err)
-	}
-
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
 	w := writer.NewWriter(rdb, redisQueue)
 
-	// Open the file once and keep it open for appending
-	log.Printf("Opening file: %s...\n", fp)
 	f, err := w.OpenOutputFile(fp)
 	if err != nil {
-		log.Fatalf("Failed to open output file: %v", err)
+		log.Fatalf("Failed to open file: %v", err)
 	}
 	defer f.Close()
 
-	log.Printf("Writer started. Listening on queue: %s...", redisQueue)
+	log.Println("Writer ready and listening...")
 
 	for {
-		// Use a 5-second timeout for the block so the loop remains responsive
-		line, err := w.Dequeue(context.Background(), 5*time.Second)
+		line, spanCtx, err := w.Dequeue(ctx, 5*time.Second)
 
 		if err != nil {
 			if errors.Is(err, redis.Nil) {
 				// No messages in queue, just loop again
 				continue
 			}
-			log.Fatalf("Error dequeuing: %v", err)
+			log.Printf("Dequeue error: %v", err)
+			continue
 		}
 
-		if err := w.WriteLine(f, line); err != nil {
-			log.Fatalf("Error writing to file: %v", err)
+		if err := w.WriteLine(spanCtx, f, line); err != nil {
+			log.Printf("Write error: %v", err)
 		}
 	}
 }

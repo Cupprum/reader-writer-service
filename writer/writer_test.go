@@ -16,7 +16,7 @@ func TestWriteLine(t *testing.T) {
 	w := NewWriter(db, queueName)
 
 	buf := new(bytes.Buffer)
-	err := w.WriteLine(buf, "test line")
+	err := w.WriteLine(context.Background(), buf, "test line")
 	if err != nil {
 		t.Fatalf("WriteLine failed: %v", err)
 	}
@@ -32,13 +32,13 @@ func TestDequeue(t *testing.T) {
 	queueName := "test_messages"
 	w := NewWriter(db, queueName)
 
-	mock.ExpectBRPop(1*time.Second, queueName).SetVal([]string{queueName, "hello world"})
+	mock.ExpectBRPop(1*time.Second, queueName).SetVal([]string{queueName, `{"payload":"line1","metadata":{}}`})
 
-	line, err := w.Dequeue(ctx, 1*time.Second)
+	line, _, err := w.Dequeue(ctx, 1*time.Second)
 	if err != nil {
 		t.Fatalf("Dequeue failed: %v", err)
 	}
-	if line != "hello world" {
-		t.Errorf("Expected 'hello world', got %s", line)
+	if line != "line1" {
+		t.Errorf("Expected 'line1', got %s", line)
 	}
 }
