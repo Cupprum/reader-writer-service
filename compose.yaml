@@ -20,3 +20,15 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+  
+  writer:
+    build: ./writer
+    environment:
+      - OUTPUT_FILE_PATH=/data/output.txt
+      - REDIS_ADDR=redis:6379
+      - REDIS_QUEUE_NAME=messages
+    volumes:
+      - ./data:/data:z
+    depends_on:
+      redis:
+        condition: service_healthy
