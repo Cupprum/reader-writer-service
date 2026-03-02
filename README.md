@@ -7,7 +7,9 @@ Set of services:
 ## Docker compose
 
 * Spin up services: `docker compose up -d`
-* Take down services: `docker compose down` 
+* Take down services: `docker compose down`
+
+Note: sometimes it is required to pass the `--build` flat to docker compose, to rebuild containers.
 
 ## Notes:
 * Choose a queue: i could have chosen between Redis and RabbitMQ.
