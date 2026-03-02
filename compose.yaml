@@ -5,9 +5,6 @@ services:
       - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
 
   jaeger:
     image: jaegertracing/all-in-one:latest
@@ -16,12 +13,17 @@ services:
       - "4317:4317"   # OTLP receiver
 
   reader:
-    build: ./reader
+    build:
+      context: ./services
+      args:
+        APP_NAME: reader
     environment:
       - SOURCE_FILE_PATH=/data/input.txt
       - REDIS_ADDR=redis:6379
       - REDIS_QUEUE_NAME=messages
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
+    ports:
+      - "9000:9000"
     volumes:
       - ./data:/data:z
     depends_on:
@@ -33,7 +35,10 @@ services:
       test: ["CMD", "curl", "localhost:9000/health"]
   
   writer:
-    build: ./writer
+    build:
+      context: ./services
+      args:
+        APP_NAME: writer
     environment:
       - OUTPUT_FILE_PATH=/data/output.txt
       - REDIS_ADDR=redis:6379
