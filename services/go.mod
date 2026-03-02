@@ -1,4 +1,4 @@
-module reader
+module services
 
 go 1.24.13
 
