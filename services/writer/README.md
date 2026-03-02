@@ -13,7 +13,7 @@ REDIS_QUEUE_NAME='messages'
 ## Run:
 ```
 set -a
-source ../.env
+source ../../.env
 set +a
 
 go run cmd/writer.go
@@ -22,10 +22,4 @@ go run cmd/writer.go
 ## Test:
 ```
 go test
-```
-
-## Build and run container:
-```
-docker build -t writer .
-docker run --env-file ../.env writer
 ```

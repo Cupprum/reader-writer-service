@@ -1,6 +1,7 @@
 # Reader service
 
-Service reading file stored under `SOURCE_FILE_PATH` and storing it to Redis by lines.
+HTTP triggered service, reading file stored under `SOURCE_FILE_PATH` and storing it to Redis by lines.
+
 
 ## Configuration - Required env vars:
 ```
@@ -22,10 +23,4 @@ go run cmd/reader.go
 ## Test:
 ```
 go test
-```
-
-## Build and run container:
-```
-docker build -t reader .
-docker run --env-file ../.env reader
 ```

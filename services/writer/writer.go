@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -35,27 +34,27 @@ func NewWriter(client RedisClient, queue string) *Writer {
 	}
 }
 
-func (w *Writer) Dequeue(ctx context.Context, timeout time.Duration) (string, context.Context, error) {
+func (w *Writer) Dequeue(ctx context.Context, timeout time.Duration) (context.Context, string, error) {
 	// BRPop returns [key, value]
 	result, err := w.redisClient.BRPop(ctx, timeout, w.queueName).Result()
 	if err != nil {
-		return "", ctx, err
+		return ctx, "", err
 	}
 
 	var msg Message
+	// So result[1] is value from BRPop
 	if err := json.Unmarshal([]byte(result[1]), &msg); err != nil {
-		return "", ctx, fmt.Errorf("failed to unmarshal message: %w", err)
+		return ctx, "", fmt.Errorf("failed to unmarshal message: %w", err)
 	}
 
 	propagator := otel.GetTextMapPropagator()
 	extractedCtx := propagator.Extract(ctx, propagation.MapCarrier(msg.Metadata))
 
-	return msg.Payload, extractedCtx, nil
+	return extractedCtx, msg.Payload, nil
 }
 
 func (w *Writer) WriteLine(ctx context.Context, out io.Writer, line string) error {
-	tracer := otel.Tracer("writer-service")
-	_, span := tracer.Start(ctx, "write-to-file")
+	_, span := otel.Tracer("").Start(ctx, "write-line")
 	defer span.End()
 
 	_, err := fmt.Fprintln(out, line)
@@ -64,8 +63,4 @@ func (w *Writer) WriteLine(ctx context.Context, out io.Writer, line string) erro
 		return err
 	}
 	return nil
-}
-
-func (w *Writer) OpenOutputFile(filePath string) (*os.File, error) {
-	return os.OpenFile(filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 }

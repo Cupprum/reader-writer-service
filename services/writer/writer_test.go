@@ -16,25 +16,24 @@ func TestWriteLine(t *testing.T) {
 	w := NewWriter(db, queueName)
 
 	buf := new(bytes.Buffer)
-	err := w.WriteLine(context.Background(), buf, "test line")
+	err := w.WriteLine(context.Background(), buf, "line1")
 	if err != nil {
 		t.Fatalf("WriteLine failed: %v", err)
 	}
 
-	if buf.String() != "test line\n" {
-		t.Fatalf("Expected 'test line\\n', got %q", buf.String())
+	if buf.String() != "line1\n" {
+		t.Fatalf("Expected 'line1\\n', got %q", buf.String())
 	}
 }
 
 func TestDequeue(t *testing.T) {
 	db, mock := redismock.NewClientMock()
-	ctx := context.TODO()
 	queueName := "test_messages"
 	w := NewWriter(db, queueName)
 
 	mock.ExpectBRPop(1*time.Second, queueName).SetVal([]string{queueName, `{"payload":"line1","metadata":{}}`})
 
-	line, _, err := w.Dequeue(ctx, 1*time.Second)
+	_, line, err := w.Dequeue(context.TODO(), 1*time.Second)
 	if err != nil {
 		t.Fatalf("Dequeue failed: %v", err)
 	}
