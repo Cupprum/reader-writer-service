@@ -1,0 +1,4 @@
+apiVersion: v2
+name: service-chart
+description: A generic chart to manage the reader and writer services
+version: 0.1.0
