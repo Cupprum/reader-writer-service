@@ -29,6 +29,8 @@ services:
         condition: service_healthy
       jaeger:
         condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "localhost:9000/health"]
   
   writer:
     build: ./writer
