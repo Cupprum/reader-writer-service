@@ -1,0 +1,11 @@
+image: localhost/reader:local
+port: 9000
+env:
+  - name: SOURCE_FILE_PATH
+    value: "/data/input.txt"
+  - name: REDIS_ADDR
+    value: "redis-master:6379"
+  - name: REDIS_QUEUE_NAME
+    value: "messages"
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: "http://jaeger:4317"
